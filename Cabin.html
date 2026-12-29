@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The cabin</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,Segoe UI,Arial,sans-serif;color:#22303a;background:#f3f5f6}
+header{padding:18px 26px 4px}h1{font-size:25px;margin:0 0 4px}h2{font-size:18px;margin:0 0 8px}p{margin:0 0 9px;max-width:72ch}
+main{display:grid;grid-template-columns:400px minmax(0,1fr);gap:22px;padding:12px 26px 40px;max-width:1240px}
+.box{background:#fff;border:1px solid #d5dbe0;border-radius:10px;padding:16px 18px;margin-bottom:16px}
+#look{height:138px;overflow:auto;background:#eef3f6;border-radius:8px;padding:10px 12px;margin:0 0 10px}#look p{margin:0 0 6px}
+svg{display:block;width:100%;height:auto}svg .seat{cursor:pointer}svg .seat:hover .s{stroke:#1f5f7d;stroke-width:2}svg .sel .s{stroke:#1f5f7d;stroke-width:2.4}
+button,select,input{font:inherit;color:inherit;border:1px solid #9fadb7;border-radius:7px;background:#fff;padding:6px 10px}button{cursor:pointer}button:hover{background:#eef3f6}
+button.go{background:#1f5f7d;color:#fff;border-color:#1f5f7d;font-weight:600;padding:8px 18px}button.go:hover{background:#174b63}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}.tabs button[aria-pressed=true]{background:#22303a;color:#fff}
+.job{display:grid;grid-template-columns:24px 74px minmax(0,1fr) auto auto auto;gap:7px;align-items:center;margin-bottom:7px}.job b{text-align:right}.job select{width:100%}
+.job button{padding:6px 9px}.line{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:10px 0}.line input{width:240px}.line .s{width:74px}
+.score{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 12px}.score div{background:#eef3f6;border-radius:8px;padding:9px 12px;font-size:14.5px}.score b{display:block;font-size:22px}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid #dfe4e8;vertical-align:top}th{font-size:14px}td:first-child{white-space:nowrap}
+.small{font-size:14.5px;color:#4c5b66}.err{color:#8c2f1b;font-weight:600}textarea{width:100%;height:210px;font:14px/1.4 ui-monospace,Consolas,monospace;border:1px solid #9fadb7;border-radius:7px;padding:8px}
+details summary{cursor:pointer;font-weight:600}details li{margin-bottom:3px}[hidden]{display:none!important}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>The cabin</h1><p>Seen from above. The front of the plane is at the top. Press a seat to look closer.</p></header>
+<main><section><div class="box"><div id="look" aria-live="polite"><p>Press a seat in the drawing.</p></div><svg id="map" viewBox="0 0 360 1010" role="img" aria-label="The cabin from above. The same cabin stands below in words"></svg></div>
+<div class="box"><details><summary>The cabin in words</summary><p class="small" style="margin-top:8px">The same as in the drawing, row by row.</p><ul id="words" style="padding-left:20px;font-size:15px"></ul></details></div></section>
+<section><div class="box"><div class="tabs"><button id="t2">Part 2</button><button id="t3">Part 3, after you have read For_part_3.pdf</button></div>
+<h2 id="ph"></h2><p id="pi"></p>
+<div id="mb" class="line"><span>Maya does, if you call her: seat</span><input class="s" id="ms" aria-label="Seat for Maya's job" maxlength="5"><select id="ma" aria-label="Job for Maya"></select></div>
+<div id="jobs"></div><div class="line"><button id="add">Add a job</button><button id="copy2">Start with my order from part 2</button><button id="clear">Empty the list</button></div>
+<div class="line"><label for="last">Last walk after the sign, words only. Seats that you speak to:</label><input id="last" placeholder="for example 2A, 3C"></div>
+<div class="line"><button class="go" id="go">Play my order</button><span class="err" id="err" role="alert"></span></div></div>
+<div class="box" id="res" hidden><h2 id="rh"></h2><div class="score"><div><b id="r1"></b>cabin rules kept (rules 1 to 4)</div><div><b id="r2"></b>wishes dealt with</div><div><b id="r3"></b><span id="r4"></span></div></div>
+<table><thead><tr><th>Minute</th><th>Seat and job</th><th>What happens</th></tr></thead><tbody id="log"></tbody></table>
+<p class="small" style="margin-top:10px">The page counts jobs and minutes. It does not read your words to the passengers, and it does not say if your reasons are good.</p>
+<h2>For your logbook</h2><p class="small">Copy this text into Logbook.docx.</p><textarea id="out" readonly aria-label="Your order and its result, as text"></textarea><div class="line"><button id="cp">Copy the text</button><span id="cd" class="small" role="status"></span></div></div>
+</section></main>
+<script>
+const ACTS=[["coffee", "Bring a hot coffee", 1], ["water", "Say no to coffee and bring cold water", 1], ["pen", "Lend a pen", 1], ["collect", "Collect a blanket", 1], ["bring", "Bring a blanket", 1], ["tray", "Collect a tray and close the table", 1], ["under", "Push a bag under the seat in front", 1], ["speak", "Tell somebody how long they have to wait", 1], ["locker", "Put a bag into the locker above", 2], ["search", "Look for a lost thing", 2], ["message", "Take a message to Maya", 2], ["toilet", "Help somebody to the toilet and back", 3]];const MIN={},NAME={};ACTS.forEach(a=>{MIN[a[0]]=a[2];NAME[a[0]]=a[1]});
+(0,eval)(new TextDecoder().decode(Uint8Array.from(atob('Y29uc3QgQ0FMTFM9WycxNEMnLCc5RicsJzE3RCcsJzE1RCcsJzhBJywnMTJBJywnMTFEJywnMTlDJ10sIFJJR0hUPXsnMTRDJzond2F0ZXInLCc5Ric6J3BlbicsJzE3RCc6J2JyaW5nJywnMTVEJzonc2VhcmNoJywnOEEnOidjb2xsZWN0JywnMTJBJzonbWVzc2FnZScsJzExRCc6J3RyYXknLCcxOUMnOid0b2lsZXQnfTsKZnVuY3Rpb24gcGxheVBsYW4oam9icyxvcHQpeyAgIC8vIGpvYnM6IFt7c2VhdCxhY3R9XSwgb3B0OiB7c2lnbixsYXN0OltzZWF0c10sbWF5YTp7c2VhdCxhY3R9fG51bGwsbWluOnthY3Q6bWludXRlc319CiAgY29uc3QgUz17YmxhbmtldDowLGZsb29yOjEsdW5kZXI6MH0sb2s9e30sdG9sZD17fSxsb2c9W107bGV0IHQ9MCxzdG9wcz0wLG92ZXI9ZmFsc2U7CiAgY29uc3QgYWN0PShqLHdobyk9Pntjb25zdCBzPWouc2VhdCxhPWouYWN0LGs9cythOwogICAgaWYob2tba10pcmV0dXJuICdUaGlzIHdhcyBkb25lIGJlZm9yZS4gTm90aGluZyBjaGFuZ2VzLic7CiAgICBpZihhPT09J2NvZmZlZScpcmV0dXJuIHM9PT0nMTRDJz8nUnVsZSA1IGRvZXMgbm90IGFsbG93IGEgaG90IGRyaW5rIG5vdy4gVGhlIHBhc3NlbmdlciBzdGlsbCB3YWl0cyBmb3IgYW4gYW5zd2VyLic6J1J1bGUgNSBkb2VzIG5vdCBhbGxvdyBhIGhvdCBkcmluayBub3cuJzsKICAgIGlmKGE9PT0nc3BlYWsnKXt0b2xkW3NdPTE7cmV0dXJuICdZb3UgaGF2ZSB0b2xkIHRoaXMgcGFzc2VuZ2VyIGhvdyBsb25nIGl0IHdpbGwgdGFrZS4nfQogICAgaWYoYT09PSd1bmRlcicpe2lmKHM9PT0nMTBEJyYmUy5mbG9vcil7b2tba109MTtTLnVuZGVyPTE7cmV0dXJuICdEb25lLiBUaGUgYmFnIGlzIHVuZGVyIHRoZSBzZWF0IGluIGZyb250Lid9cmV0dXJuIHM9PT0nMTZBJz8nVGhlIGJhZyB3YXMgdGhlcmUgYWxyZWFkeS4nOidUaGVyZSBpcyBubyBiYWcgaGVyZSB0byBtb3ZlLid9CiAgICBpZihhPT09J2xvY2tlcicpe2lmKHM9PT0nMTBEJyl7b2tba109MTtTLmZsb29yPTA7cmV0dXJuICdEb25lLiBUaGUgYmFnIGlzIGluIHRoZSBsb2NrZXIgYWJvdmUuJ31pZihzPT09JzE2QScpe29rW2tdPTE7cmV0dXJuICdEb25lLiBUaGUgYmFnIGlzIGluIHRoZSBsb2NrZXIgYWJvdmUuJ31yZXR1cm4gJ1RoZXJlIGlzIG5vIGJhZyBoZXJlIHRvIG1vdmUuJ30KICAgIGlmKFJJR0hUW3NdIT09YSlyZXR1cm4gJ05vYm9keSBhdCB0aGlzIHNlYXQgYXNrZWQgZm9yIHRoYXQuJzsKICAgIGlmKGE9PT0nbWVzc2FnZScmJnQ+NilyZXR1cm4gJ01heWEgaGFzIHRoZSBtZXNzYWdlLCBidXQgaXQgaXMgYWZ0ZXIgbWludXRlIDYuIFRoZSBjYXB0YWluIHRha2VzIG5vIG1vcmUgbWVzc2FnZXMuJzsKICAgIGlmKGE9PT0nYnJpbmcnJiYhUy5ibGFua2V0KXJldHVybiAnWW91IGhhdmUgbm8gYmxhbmtldCB0byBicmluZy4gQWxsIG9mIHRoZW0gYXJlIGdpdmVuIG91dC4nOwogICAgaWYoYT09PSdjb2xsZWN0JylTLmJsYW5rZXQ9MTsKICAgIG9rW2tdPTE7cmV0dXJuIHdobz8nRG9uZS4nOidEb25lLid9OwogIGlmKG9wdC5tYXlhKXt0PTE7bG9nLnB1c2goe2Zyb206MCx0bzoxLHNlYXQ6b3B0Lm1heWEuc2VhdCxhY3Q6b3B0Lm1heWEuYWN0LG1heWE6MSxzYXk6J1lvdSBjYWxsIE1heWEuICcrKG9wdC5taW5bb3B0Lm1heWEuYWN0XT4yPydTaGUgaGFzIG9ubHkgdHdvIG1pbnV0ZXMsIHNvIHNoZSBjYW5ub3QgdGFrZSB0aGlzIGpvYi4nOmFjdChvcHQubWF5YSwxKSl9KX0KICBmb3IoY29uc3QgaiBvZiBqb2JzKXsKICAgIGlmKG92ZXIpe2xvZy5wdXNoKHtzZWF0Omouc2VhdCxhY3Q6ai5hY3Qsc2F5OidOb3QgYmVndW4uIFRoZSBzaWduIGlzIG9uLicsbm86MX0pO2NvbnRpbnVlfQogICAgY29uc3Qgd2Fsaz1zdG9wcyUzPT09MD8xOjAsZW5kPXQrd2FsaytvcHQubWluW2ouYWN0XTsKICAgIGlmKGVuZD5vcHQuc2lnbil7bG9nLnB1c2goe2Zyb206dCx0bzpvcHQuc2lnbixzZWF0Omouc2VhdCxhY3Q6ai5hY3Qsd2FsayxzYXk6J05vdCBmaW5pc2hlZC4gVGhlIHNpZ24gY29tZXMgb24gZmlyc3QuJyxubzoxfSk7b3Zlcj10cnVlO2NvbnRpbnVlfQogICAgY29uc3QgZnJvbT10O3Q9ZW5kO3N0b3BzKys7bG9nLnB1c2goe2Zyb20sdG86dCxzZWF0Omouc2VhdCxhY3Q6ai5hY3Qsd2FsayxzYXk6YWN0KGopfSl9CiAgY29uc3QgZG9uZT1zPT4hIW9rW3MrUklHSFRbc11dLG1ldD1DQUxMUy5maWx0ZXIoZG9uZSksbGFzdD1uZXcgU2V0KG9wdC5sYXN0fHxbXSk7CiAgcmV0dXJuIHtsb2csZW5kOnQscnVsZXM6WyFTLmZsb29yLGRvbmUoJzExRCcpLGRvbmUoJzE5QycpLGRvbmUoJzEyQScpXS5maWx0ZXIoQm9vbGVhbikubGVuZ3RoLG1ldDptZXQubGVuZ3RoLG9wZW46Q0FMTFMuZmlsdGVyKHM9PiFkb25lKHMpJiYhdG9sZFtzXSYmIWxhc3QuaGFzKHMpKX07Cn0K'),c=>c.charCodeAt(0)))+';window.playPlan=playPlan');
+const $=i=>document.getElementById(i),el=(n,a,p,t)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',n);for(const k in a)e.setAttribute(k,a[k]);if(t)e.textContent=t;if(p)p.append(e);return e};
+// ---- the drawing
+const EMPTY=new Set('1C 2F 3A 4F 5D 6A 7F 9C 12F 13C 13D 14F 15A 17A 18F 19D 20A 20F'.split(' ')),CALL={'14C':4,'9F':1,'17D':2,'15D':1,'8A':1,'12A':2,'11D':1,'19C':1};
+const NOTE={'4F':'An empty seat. A jacket lies on it.','8A':'A passenger. A folded blanket, still in its bag, lies on the knees.','10D':'A passenger with headphones. A bag stands on the floor in front of the seat.','11D':'A passenger. The table is open, and an empty food tray is on it.','12A':'A passenger who looks at a watch.','14C':'A passenger who looks for the crew.','15D':'A child who looks under the seat, beside a grown-up in 15F.','15F':'A grown-up who travels with the child in 15D.','16A':'A passenger, asleep. A bag lies under the seat in front.','17D':'A passenger with folded arms.','19C':'A passenger with a walking stick.','9F':'A passenger with a crossword.'};
+const DO=['A passenger, reading.','A passenger, asleep.','A passenger with headphones.','A passenger who looks at a phone.','A passenger with a book of number puzzles.','A passenger, awake.'],HAIR=['#5b4a3f','#8a6d4f','#3f4247','#a08a6a','#74655c','#c2b59b'];
+const L='ACDF',X={A:62,C:112,D:200,F:250},seats=[];let y=70;const map=$('map');
+el('path',{d:'M38 1000V70Q38 8 180 8Q322 8 322 70V1000Z',fill:'#fbfcfc',stroke:'#b9c3ca','stroke-width':2},map);
+el('text',{x:180,y:32,'text-anchor':'middle','font-size':12,fill:'#5a6973'},map,'Front, Maya');el('text',{x:180,y:992,'text-anchor':'middle','font-size':12,fill:'#5a6973'},map,'Toilet and kitchen');
+const rows=[];for(let r=1;r<=20;r++){if(r===10)y+=8;rows.push(y);y+=45}
+const under=el('g',{},map);
+rows.forEach((y,i)=>{const r=i+1;el('text',{x:181,y:y+31,'text-anchor':'middle','font-size':12,fill:'#5a6973'},map,r);
+  if(r===10)for(const [x,a,t] of [[37,'end','EXIT'],[323,'start','EXIT']]){el('rect',{x:x-3,y:y+4,width:6,height:34,fill:'#5d8a74'},map);el('text',{x:x+(a==='end'?-6:6),y:y+25,'text-anchor':a,'font-size':11,fill:'#3f6b56','font-weight':600},map,t)}
+  for(const c of L){const s=r+c,x=X[c],g=el('g',{class:'seat','data-s':s},map),full=!EMPTY.has(s),h=(r*7+c.charCodeAt(0)*3)%6;
+    const text=NOTE[s]||(full?DO[(r*5+c.charCodeAt(0))%6]:'An empty seat.');seats.push([s,text]);
+    el('rect',{x:x,y:y-2,width:44,height:45,fill:'transparent'},g);
+    if(s==='16A'){el('rect',{x:x+11,y:y-8,width:22,height:16,rx:3,fill:'#8c97a0',stroke:'#6b767f'},under)}
+    el('rect',{class:'s',x:x+3,y:y+12,width:38,height:23,rx:5,fill:'#dbe4ea',stroke:'#a9b6bf'},g);el('rect',{x:x+3,y:y+31,width:38,height:7,rx:3,fill:'#b7c5ce'},g);
+    if(s==='4F')el('path',{d:`M${x+11} ${y+16}l6-2h9l6 2 3 12h-6v4h-15v-4h-6z`,fill:'#b98f78',stroke:'#94705c'},g);
+    if(full){el('ellipse',{cx:x+22,cy:y+26,rx:14,ry:7,fill:'#9db0bd'},g);el('circle',{cx:x+22,cy:y+23,r:s==='15D'?5.5:7,fill:HAIR[h]},g)}
+    if(s==='11D'){el('rect',{x:x+6,y:y,width:32,height:13,rx:2,fill:'#f4efe4',stroke:'#a99f88'},g);el('rect',{x:x+11,y:y+3,width:14,height:7,rx:1.5,fill:'#fff',stroke:'#a99f88'},g);el('circle',{cx:x+31,cy:y+6.5,r:3,fill:'#fff',stroke:'#a99f88'},g)}
+    if(s==='8A')el('rect',{x:x+12,y:y+7,width:20,height:9,rx:2,fill:'#c9b7cf',stroke:'#9a86a2'},g);
+    if(s==='10D'){el('path',{d:`M${x+17} ${y-3}v-3h10v3`,fill:'none',stroke:'#6b767f','stroke-width':1.6},g);el('rect',{x:x+11,y:y-3,width:22,height:13,rx:3,fill:'#8c97a0',stroke:'#6b767f'},g)}
+    if(s==='19C')el('line',{x1:x+38,y1:y+4,x2:x+38,y2:y+27,stroke:'#7a5b3e','stroke-width':2.4},g);
+    if(CALL[s]){const lx=c==='A'?x-6:c==='F'?x+50:c==='C'?x+49:x-5;el('circle',{cx:lx,cy:y+22,r:4.6,fill:'#e8a72c',stroke:'#b47c12'},g)}
+    el('text',{x:x+22,y:y+41,'text-anchor':'middle','font-size':8,fill:'#42505a'},g,c);
+    g.addEventListener('click',()=>look(s))}
+  if(r===16)map.insertBefore(under,map.children[1])});
+const T=Object.fromEntries(seats);
+function look(s){map.querySelectorAll('.sel').forEach(e=>e.classList.remove('sel'));map.querySelector(`[data-s="${s}"]`).classList.add('sel');$('look').innerHTML='';const p=document.createElement('p'),b=document.createElement('b');b.textContent=s+'. ';p.append(b,T[s]+(CALL[s]?` The call light is on (${CALL[s]===1?'called once':'called '+CALL[s]+' times'}).`:''));const k=document.createElement('button');k.textContent='Add a job for '+s;k.onclick=()=>{plan().jobs.push({seat:s,act:''});save();draw()};$('look').append(p,k)}
+for(let r=1;r<=20;r++){const li=document.createElement('li');li.textContent=`Row ${r}${r===10?' (EXIT on both sides)':''}. `+L.split('').map(c=>`${c}: ${T[r+c]}${CALL[r+c]?' Call light on.':''}`).join(' ');$('words').append(li)}
+// ---- the plan
+const KEY='cabin_plan_1';let D={part:2,2:{jobs:[],last:'',tries:0},3:{jobs:[],last:'',tries:0,ms:'',ma:''}};try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o[2]&&o[3])D=o}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}},plan=()=>D[D.part],sign=()=>D.part===3?9:12;
+const opts=(sel,v)=>{sel.innerHTML='';for(const [k,n,m] of [['','Choose a job',0],...ACTS]){const o=document.createElement('option');o.value=k;o.textContent=k?`${n} (${m} min)`:n;sel.append(o)}sel.value=v||''};
+function draw(){const p=plan(),three=D.part===3;$('t2').setAttribute('aria-pressed',!three);$('t3').setAttribute('aria-pressed',three);$('mb').hidden=!three;$('copy2').hidden=!three;$('res').hidden=true;$('err').textContent='';
+  $('ph').textContent=`Your order. The seat belt sign comes on at minute ${sign()}`;
+  $('pi').textContent=three?'Your list for part 2 is safe under the other button. Leave Maya empty to play it without her. The call to her takes your first minute, and she can do one job of up to two minutes.':'Put the jobs in the order in which you do them. After every third job, a new walk begins. Each walk takes one minute.';
+  $('last').value=p.last;if(three){$('ms').value=p.ms;opts($('ma'),p.ma)}
+  const box=$('jobs');box.innerHTML='';p.jobs.forEach((j,i)=>{const d=document.createElement('div');d.className='job';const n=document.createElement('b');n.textContent=i+1;const s=document.createElement('input');s.value=j.seat;s.maxLength=5;s.placeholder='Seat';s.setAttribute('aria-label',`Job ${i+1}, seat`);s.oninput=()=>{j.seat=s.value;save();$('res').hidden=true};
+    const a=document.createElement('select');a.setAttribute('aria-label',`Job ${i+1}, what you do`);opts(a,j.act);a.onchange=()=>{j.act=a.value;save();$('res').hidden=true};
+    const bt=(t,l,f,off)=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-label',l+' job '+(i+1));b.title=l;b.disabled=off;b.onclick=()=>{f();save();draw()};return b};
+    d.append(n,s,a,bt('↑','Move up',()=>p.jobs.splice(i-1,0,p.jobs.splice(i,1)[0]),!i),bt('↓','Move down',()=>p.jobs.splice(i+1,0,p.jobs.splice(i,1)[0]),i===p.jobs.length-1),bt('✕','Remove',()=>p.jobs.splice(i,1)));box.append(d)})}
+const norm=s=>String(s).toUpperCase().replace(/\s+/g,''),good=s=>T[s]!==undefined;
+$('t2').onclick=()=>{D.part=2;save();draw()};$('t3').onclick=()=>{D.part=3;save();draw()};
+$('add').onclick=()=>{plan().jobs.push({seat:'',act:''});save();draw();$('jobs').lastChild.querySelector('input').focus()};
+$('clear').onclick=()=>{if(confirm('Empty this list?')){plan().jobs=[];plan().last='';save();draw()}};
+$('copy2').onclick=()=>{D[3].jobs=D[2].jobs.map(j=>({...j}));D[3].last=D[2].last;save();draw()};
+$('last').oninput=e=>{plan().last=e.target.value;save();$('res').hidden=true};$('ms').oninput=e=>{D[3].ms=e.target.value;save();$('res').hidden=true};$('ma').onchange=e=>{D[3].ma=e.target.value;save();$('res').hidden=true};
+$('go').onclick=()=>{const p=plan(),no=m=>{$('err').textContent=m;$('res').hidden=true},jobs=p.jobs.map(j=>({seat:norm(j.seat),act:j.act}));
+  for(const [i,j] of jobs.entries()){if(!good(j.seat))return no(`Job ${i+1}: write a seat such as 2A. The rows go from 1 to 20, the letters are A, C, D and F.`);if(!j.act)return no(`Job ${i+1}: choose what you do.`)}
+  const last=p.last.toUpperCase().replace(/(\d)\s+([ACDF])\b/g,'$1$2').split(/[^0-9A-Z]+/).filter(x=>x&&x!=='AND');for(const s of last)if(!good(s))return no(`Last walk: ${s} is not a seat. Write seats such as 2A, 3C.`);
+  let maya=null;if(D.part===3&&(p.ms.trim()||p.ma)){maya={seat:norm(p.ms),act:p.ma};if(!good(maya.seat)||!maya.act)return no("Maya's job needs a seat and a job, or leave both empty.")}
+  $('err').textContent='';p.tries++;save();const r=playPlan(jobs,{sign:sign(),last,maya,min:MIN});
+  $('res').hidden=false;$('rh').textContent=`Part ${D.part}, try ${p.tries}`;$('r1').textContent=`${r.rules} of 4`;$('r2').textContent=`${r.met} of 8`;$('r3').textContent=r.open.length;$('r4').textContent=(r.open.length===1?'passenger':'passengers')+' without an answer'+(r.open.length?': '+r.open.join(', '):'');
+  const tb=$('log');tb.innerHTML='';const row=(a,b,c)=>{const tr=document.createElement('tr');for(const x of [a,b,c]){const td=document.createElement('td');td.textContent=x;tr.append(td)}tb.append(tr)};
+  const lines=[];r.log.forEach(l=>{const m=l.from===undefined?'':`${l.from} to ${l.to}`,w=`${l.maya?'Maya: ':''}${l.seat}, ${NAME[l.act][0].toLowerCase()+NAME[l.act].slice(1)}`;row(m,w+(l.walk?' (a new walk begins)':''),l.say);lines.push(`${m?'Minute '+m:'After the sign'}: ${w}. ${l.say}`)});
+  row(`${sign()} to ${sign()+4}`,'Last walk, words only',last.length?'You speak to '+last.join(', ')+'.':'You speak to nobody.');lines.push(`Last walk: ${last.length?last.join(', '):'nobody'}.`);
+  $('out').value=`Part ${D.part}, try ${p.tries}. The sign comes on at minute ${sign()}.\n${lines.join('\n')}\nResult: ${r.rules} of 4 cabin rules kept. ${r.met} of 8 wishes dealt with. Passengers without an answer: ${r.open.length?r.open.join(', '):'none'}.`;$('cd').textContent='';$('res').scrollIntoView({block:'nearest'})};
+$('cp').onclick=async()=>{const o=$('out');let ok=false;try{await navigator.clipboard.writeText(o.value);ok=true}catch(e){o.select();try{ok=document.execCommand('copy')}catch(e2){}}$('cd').textContent=ok?'Copied.':'Select the text and copy it with Ctrl and C.'};
+draw();
+</script></body></html>
